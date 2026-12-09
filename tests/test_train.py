@@ -62,13 +62,22 @@ def test_train_model(monkeypatch, tmp_path):
     import src.train
     from src.train import train_model
     
-    # Mock data with enough samples for 3-fold CV + MLP early_stopping (10% val split)
+    # Mock data with enough samples for 5-fold CV + MLP early_stopping (10% val split)
     class MockHousing:
         def __init__(self):
             rng = np.random.default_rng(42)
             self.data = rng.random((100, 8))
             self.target = rng.random(100)
-            self.feature_names = ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"]
+            self.feature_names = [
+                "MedInc",
+                "HouseAge",
+                "AveRooms",
+                "AveBedrms",
+                "Population",
+                "AveOccup",
+                "Latitude",
+                "Longitude",
+            ]
 
     def mock_fetch(*args, **kwargs):
         return MockHousing()
@@ -80,8 +89,10 @@ def test_train_model(monkeypatch, tmp_path):
     train_model()
 
     model_path = tmp_path / "models" / "model.joblib"
+    metrics_path = tmp_path / "models" / "model_metrics.json"
     report_path = tmp_path / "reports" / "model_report.pdf"
     assert os.path.exists(model_path)
+    assert os.path.exists(metrics_path)
     assert os.path.exists(report_path)
     assert os.path.getsize(report_path) > 0
 

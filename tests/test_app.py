@@ -1,20 +1,20 @@
+import json
+
 import joblib
 import pandas as pd
 import requests
 from sklearn.linear_model import Ridge
 
-from src.app import predict_local, request_prediction
+from src.app import (
+    REGION_PRESETS,
+    check_input_warnings,
+    compute_prediction_interval,
+    load_model_metrics,
+    predict_local,
+    request_prediction,
+)
 
-SAMPLE_PAYLOAD = {
-    "MedInc": 3.5,
-    "HouseAge": 28.0,
-    "AveRooms": 5.0,
-    "AveBedrms": 1.0,
-    "Population": 1400.0,
-    "AveOccup": 3.0,
-    "Latitude": 35.0,
-    "Longitude": -119.0,
-}
+SAMPLE_PAYLOAD = REGION_PRESETS["Bay Area (San Francisco)"]
 
 
 def test_request_prediction_success(monkeypatch):
@@ -100,6 +100,30 @@ def test_predict_local_success(tmp_path):
 
 
 def test_predict_local_missing_model(tmp_path):
-    value, err = predict_local(SAMPLE_PAYLOAD, model_path=str(tmp_path / "missing.joblib"))
+    value, err = predict_local(
+        SAMPLE_PAYLOAD, model_path=str(tmp_path / "missing.joblib")
+    )
     assert value is None
     assert err is not None and "not found" in err.lower()
+
+
+def test_compute_prediction_interval_bounds():
+    meta = {"residual_stats": {"q05": -0.5, "q95": 0.7}}
+    interval = compute_prediction_interval(200000.0, meta)
+    assert interval == (150000.0, 270000.0)
+    assert compute_prediction_interval(200000.0, None) is None
+
+
+def test_check_input_warnings_flags_extremes():
+    assert check_input_warnings(SAMPLE_PAYLOAD) == []
+    extreme = {**SAMPLE_PAYLOAD, "AveRooms": 25.0, "AveBedrms": 30.0, "AveOccup": 12.0}
+    warnings = check_input_warnings(extreme)
+    assert len(warnings) == 4
+
+
+def test_load_model_metrics_valid_and_missing(tmp_path):
+    assert load_model_metrics(str(tmp_path / "missing.json")) is None
+    metrics_file = tmp_path / "metrics.json"
+    metrics_file.write_text(json.dumps({"best_model": "HGB"}), encoding="utf-8")
+    loaded = load_model_metrics(str(metrics_file))
+    assert loaded == {"best_model": "HGB"}

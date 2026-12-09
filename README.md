@@ -7,40 +7,44 @@
 [![Live Demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://ca-housing-predictor.streamlit.app/)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/GaneshArwan/end_to_end_ml_pipeline/blob/main/notebooks/california_housing_analysis.ipynb)
 
-This repository trains, evaluates, and serves regression models for California block-group median house values using 1990 U.S. Census data. It includes an MLflow training script, a ReportLab PDF evaluation generator, a validated FastAPI service, a Streamlit interface that runs either against FastAPI or standalone on Streamlit Community Cloud, and a Google Colab notebook.
+This repository trains, evaluates, and serves regression models for California block-group median house values using 1990 U.S. Census data. It includes an MLflow training pipeline with domain feature engineering, a ReportLab PDF evaluation generator, a validated FastAPI service, an interactive Streamlit dashboard with California map grounding and 90% empirical error intervals, and a Google Colab notebook.
 
 ## Dataset and Target Censoring
 
-The pipeline loads the 20,640-row, 8-feature [California Housing dataset](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.fetch_california_housing.html) with 0 missing values and splits it 80/20 (`16,512` train, `4,128` test, `random_state=42`). Targets are recorded in `$100,000` units (mean `2.0686`, median `1.7970`, IQR `1.1960` to `2.6472`). Exactly `965` records (`4.68%`) hit the census cap of `5.00001` (`$500,001`), which introduces right-censoring bias in upper-tail predictions.
+The pipeline loads the 20,640-row, 8-feature [California Housing dataset](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.fetch_california_housing.html) with 0 missing values and splits it 80/20 (`16,512` train, `4,128` test, `random_state=42`). Targets are recorded in `$100,000` units (mean `2.0686`, median `1.7970`, IQR `1.1960` to `2.6472`). Exactly `965` records (`4.68%`) hit the census cap of `5.00001` (`$500,001`), which introduces right-censoring bias in upper-tail predictions. Raw census ratios also contain sparse right-tail outliers (`69` blocks with `AveRooms > 20`, `45` with `AveBedrms > 5`, `37` with `AveOccup > 10`).
 
-## Modeling and Empirical Results
+## Feature Engineering and Modeling
 
-Three model families are trained in `src/train.py` and tracked in MLflow: Ridge Regression (`StandardScaler` + L2 linear baseline), Random Forest (`100` trees, `max_depth=10`), and a tuned `MLPRegressor` (`StandardScaler` + `RandomizedSearchCV` over `12` candidates with `3`-fold CV and `early_stopping=True`). The winning MLP uses `hidden_layer_sizes=(64, 32)`, `activation="tanh"`, `alpha=0.01`, and `learning_rate_init=0.01`.
+Inside the winning scikit-learn `Pipeline`, `src/features.py` derives five spatial and housing-ratio features from the 8 raw census inputs without changing the external API schema: `BedrmRatio` (`AveBedrms / AveRooms`), `Households` (`Population / AveOccup`), `DistSF`, `DistLA`, and `CoastDist` (minimum Euclidean coordinate distance to San Francisco or Los Angeles).
+
+Four model families are trained in `src/train.py` and tracked in MLflow: Ridge Regression (`StandardScaler` + L2 linear baseline), Random Forest (`100` trees, `max_depth=10`), a tuned `MLPRegressor` (`StandardScaler` + `RandomizedSearchCV` over `12` candidates with `3`-fold CV and `early_stopping=True`), and `HistGradientBoostingRegressor` (`max_iter=400`, `learning_rate=0.05`, `max_leaf_nodes=63`, `min_samples_leaf=20`, `l2_regularization=1.0`) paired with the domain feature transformer.
 
 | Model | R² | RMSE | MAE | MSE |
 |---|---:|---:|---:|---:|
-| MLP Neural Network (selected) | 0.7857 | 0.5299 | 0.3624 | 0.2808 |
+| HistGradientBoosting + FE (selected) | 0.8525 | 0.4396 | 0.2837 | 0.1932 |
+| MLP Neural Network | 0.7857 | 0.5299 | 0.3624 | 0.2808 |
 | Random Forest | 0.7738 | 0.5445 | 0.3663 | 0.2965 |
 | Ridge Regression | 0.5758 | 0.7456 | 0.5332 | 0.5559 |
 
-Hold-out residual diagnostics on the selected MLP show:
+Hold-out diagnostics and 5-fold training cross-validation on `HistGradientBoosting + FE` show:
 
-- Mean bias (`y - y_hat`) is `-0.0154` (SD `0.5296`), median absolute error is `0.2470` (`$24,695`), and 95th-percentile absolute error is `1.0997` (`$109,971`).
-- The RMSE/MAE ratio is `1.46` (`$52,987` vs `$36,238`), showing right-skewed error tails.
-- Splitting the test set at the census cap yields `0.4829` RMSE on uncensored tracts (`< $500,001`) versus `1.1536` RMSE on capped tracts (`>= $500,001`).
+- Five-fold training cross-validation reaches `R² = 0.8462` (`± 0.0054`), matching the `0.8525` hold-out test score.
+- Mean residual bias (`y - y_hat`) is `-0.0028` (SD `0.4396`), median absolute error is `0.1755` (`$17,552`), and 95th-percentile absolute error is `0.9325` (`$93,245`).
+- Empirical 90% residual quantiles span `-0.5941` to `+0.7166` (skewness `0.97`, excess kurtosis `6.86`), and the RMSE/MAE ratio is `1.55` (`$43,958` vs `$28,373`).
+- Stratifying at the census cap yields `0.4094` RMSE on uncensored tracts (`< $500,001`) versus `0.8705` RMSE on capped tracts (`>= $500,001`).
 
-Hold-out permutation importance (`5` repeats, `random_state=42`, `scoring="r2"`) measures sensitivity in R² drop:
+Hold-out permutation importance (`5` repeats, `random_state=42`, `scoring="r2"`) measures sensitivity in R² drop across the 8 raw inputs:
 
 | Rank | Feature | Mean ΔR² | Std |
 |---:|---|---:|---:|
-| 1 | Latitude | 0.9399 | ± 0.0281 |
-| 2 | Longitude | 0.8301 | ± 0.0113 |
-| 3 | MedInc | 0.4570 | ± 0.0106 |
-| 4 | AveOccup | 0.2176 | ± 0.0070 |
-| 5 | AveRooms | 0.0931 | ± 0.0037 |
-| 6 | HouseAge | 0.0600 | ± 0.0031 |
-| 7 | AveBedrms | 0.0332 | ± 0.0011 |
-| 8 | Population | 0.0083 | ± 0.0004 |
+| 1 | Latitude | 0.6431 | ± 0.0145 |
+| 2 | Longitude | 0.5932 | ± 0.0106 |
+| 3 | MedInc | 0.3980 | ± 0.0085 |
+| 4 | AveOccup | 0.1491 | ± 0.0052 |
+| 5 | AveRooms | 0.0794 | ± 0.0034 |
+| 6 | HouseAge | 0.0388 | ± 0.0035 |
+| 7 | AveBedrms | 0.0149 | ± 0.0012 |
+| 8 | Population | 0.0066 | ± 0.0008 |
 
 Because `Latitude` and `Longitude` co-vary along California's coast and interior valleys, permuting each coordinate independently captures combined spatial sensitivity rather than an isolated effect.
 
@@ -48,12 +52,13 @@ Because `Latitude` and `Longitude` co-vary along California's coast and interior
 
 | Path | Purpose |
 |---|---|
-| `src/train.py` | Trains Ridge, Random Forest, and tuned MLP, logs to MLflow, saves `models/model.joblib`, and writes the PDF report |
+| `src/features.py` | Derives `BedrmRatio`, `Households`, `DistSF`, `DistLA`, and `CoastDist` inside the pipeline |
+| `src/train.py` | Trains all four models, runs 5-fold CV and permutation importance, saves `models/model.joblib` and `models/model_metrics.json`, and builds the PDF report |
 | `src/report.py` | Generates the 3-page two-column evaluation report at `reports/model_report.pdf` |
 | `src/api.py` | FastAPI `/predict` and `/health` service with Pydantic range checks, non-finite float rejection, and `ALLOWED_ORIGINS` CORS filtering |
-| `src/app.py` | Streamlit UI that calls `API_URL` when set or falls back to `models/model.joblib` for standalone deployment |
-| `notebooks/california_housing_analysis.ipynb` | Exploratory analysis, residual diagnostics, and permutation importance notebook for Google Colab |
-| `tests/` | Pytest suite covering API guardrails, FastAPI lifespan loading, training/report integration, and Streamlit inference |
+| `src/app.py` | Streamlit UI with regional presets, live California map, 90% empirical error intervals, input tail warnings, diagnostics tab, and standalone/API modes |
+| `notebooks/california_housing_analysis.ipynb` | Exploratory analysis, domain FE comparison, residual diagnostics, and permutation importance notebook for Google Colab |
+| `tests/` | Pytest suite covering domain features, API guardrails, FastAPI lifespan loading, training/report integration, and Streamlit UI helpers |
 | `.github/workflows/ci.yml` | Manual (`workflow_dispatch`) Ruff and Pytest workflow to avoid spending free-tier CI minutes on every push |
 
 ## Running Locally
@@ -87,7 +92,7 @@ pytest tests/ --cov=src -v
 
 Live app: https://ca-housing-predictor.streamlit.app/
 
-To deploy your own copy, point Streamlit Community Cloud at `GaneshArwan/end_to_end_ml_pipeline` (`main` branch, entry file `src/app.py`). When `API_URL` is unset, `src/app.py` loads `models/model.joblib` directly without requiring an external API server.
+To deploy your own copy, point Streamlit Community Cloud at `GaneshArwan/end_to_end_ml_pipeline` (`main` branch, entry file `src/app.py`). When `API_URL` is unset, `src/app.py` loads `models/model.joblib` and `models/model_metrics.json` directly without requiring an external API server.
 
 ### Google Colab
 

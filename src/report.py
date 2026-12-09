@@ -90,10 +90,14 @@ def _build_bar_chart(labels: list[str], values: list[float]) -> Drawing:
     chart_height = max(115, len(labels) * 18 + 20)
     drawing = Drawing(235, chart_height)
 
+    max_label_len = max((len(lbl) for lbl in labels), default=0)
+    left_x = 100 if max_label_len > 18 else 76
+    bar_area_w = 190 - left_x
+
     chart = HorizontalBarChart()
-    chart.x = 76
+    chart.x = left_x
     chart.y = 14
-    chart.width = 108
+    chart.width = bar_area_w
     chart.height = chart_height - 24
     chart.data = [values]
     chart.categoryAxis.categoryNames = labels
@@ -494,6 +498,17 @@ def generate_report(
                 body_style,
             )
         )
+        outliers = dataset_stats.get("outlier_counts")
+        if outliers:
+            elements.append(
+                Paragraph(
+                    f"Right-tail ratio outliers exist in the raw census counts: "
+                    f"<b>{outliers.get('AveRooms_gt_20', 0)}</b> blocks with AveRooms &gt; 20, "
+                    f"<b>{outliers.get('AveBedrms_gt_5', 0)}</b> with AveBedrms &gt; 5, and "
+                    f"<b>{outliers.get('AveOccup_gt_10', 0)}</b> with AveOccup &gt; 10.",
+                    body_style,
+                )
+            )
         elements.append(Paragraph("2.1 Empirical Feature Summary", heading2_style))
         feat_table_data = [["Feature", "Mean", "Std", "Min", "Max"]]
         for fstat in dataset_stats["features"]:
@@ -664,6 +679,16 @@ def generate_report(
 
     if residual_stats is not None:
         elements.append(Paragraph("3.2 Residual & Error Diagnostics", heading2_style))
+        if residual_stats.get("cv_r2_mean") is not None:
+            elements.append(
+                Paragraph(
+                    f"Five-fold cross-validation on the training split yields "
+                    f"R² = <b>{residual_stats['cv_r2_mean']:.4f}</b> "
+                    f"(± {residual_stats.get('cv_r2_std', 0.0):.4f}), consistent with "
+                    f"hold-out test generalization.",
+                    body_style,
+                )
+            )
         ratio = residual_stats["rmse_mae_ratio"]
         tail_note = (
             "values above 1.25 indicate right-skewed error tails from "
@@ -671,6 +696,14 @@ def generate_report(
             if ratio > 1.25
             else "error spread is relatively uniform without severe tail skew"
         )
+        quantile_note = ""
+        if residual_stats.get("q05") is not None and residual_stats.get("q95") is not None:
+            quantile_note = (
+                f" Empirical 90% residual quantiles span "
+                f"<b>[{residual_stats['q05']:+.4f}, {residual_stats['q95']:+.4f}]</b> "
+                f"(skewness {residual_stats.get('skew', 0.0):.2f}, "
+                f"excess kurtosis {residual_stats.get('kurtosis', 0.0):.2f})."
+            )
         elements.append(
             Paragraph(
                 f"Test residuals (actual minus predicted, <i>y</i> - <i>y_hat</i>) "
@@ -680,7 +713,7 @@ def generate_report(
                 f"(${residual_stats['medae'] * 100000:,.0f}), and 95th-percentile "
                 f"absolute error <b>{residual_stats['p95_abs_err']:.4f}</b> "
                 f"(${residual_stats['p95_abs_err'] * 100000:,.0f}). The RMSE/MAE "
-                f"ratio is <b>{ratio:.2f}</b>; {tail_note}.",
+                f"ratio is <b>{ratio:.2f}</b>; {tail_note}.{quantile_note}",
                 body_style,
             )
         )

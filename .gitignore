@@ -56,9 +56,10 @@ coverage.xml
 mlflow.db
 mlruns/
 
-# Model artifacts (keep serialized production model for standalone Streamlit Cloud)
+# Model artifacts (keep serialized production model and metrics for Streamlit Cloud)
 models/*
 !models/model.joblib
+!models/model_metrics.json
 
 # Data
 data/

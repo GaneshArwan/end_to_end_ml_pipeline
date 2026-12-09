@@ -8,6 +8,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy source code and models
 COPY src/__init__.py ./src/
+COPY src/features.py ./src/
 COPY src/api.py ./src/
 COPY models/ ./models/
 

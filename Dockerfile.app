@@ -6,9 +6,11 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy source code
+# Copy source code and model artifacts for standalone fallback
 COPY src/__init__.py ./src/
+COPY src/features.py ./src/
 COPY src/app.py ./src/
+COPY models/ ./models/
 
 RUN useradd --create-home --shell /usr/sbin/nologin appuser && \
     chown -R appuser:appuser /app

@@ -1,0 +1,114 @@
+{
+  "best_model": "HistGradientBoosting + FE",
+  "train_size": 16512,
+  "test_size": 4128,
+  "models": [
+    {
+      "name": "Ridge Regression",
+      "metrics": {
+        "mse": 0.5558548589435969,
+        "rmse": 0.7455567442814778,
+        "mae": 0.5331931195789733,
+        "r2": 0.5758157428913686
+      }
+    },
+    {
+      "name": "Random Forest",
+      "metrics": {
+        "mse": 0.29645588501234216,
+        "rmse": 0.5444776258142681,
+        "mae": 0.36631578321757574,
+        "r2": 0.7737684265485527
+      }
+    },
+    {
+      "name": "MLP Neural Network",
+      "metrics": {
+        "mse": 0.28076083502315774,
+        "rmse": 0.5298686960211536,
+        "mae": 0.3623820975003499,
+        "r2": 0.7857456414866352
+      }
+    },
+    {
+      "name": "HistGradientBoosting + FE",
+      "metrics": {
+        "mse": 0.19322749377230772,
+        "rmse": 0.4395764936530475,
+        "mae": 0.28373218279494566,
+        "r2": 0.8525441316559832
+      }
+    }
+  ],
+  "residual_stats": {
+    "bias": -0.0027994609507928183,
+    "resid_std": 0.4395675793216473,
+    "medae": 0.17551561027863805,
+    "p95_abs_err": 0.9324530589615773,
+    "q05": -0.594075800341595,
+    "q95": 0.7166424946088173,
+    "skew": 0.9693907262787885,
+    "kurtosis": 6.864724675191821,
+    "over_cap_preds": 43,
+    "rmse": 0.4395764936530475,
+    "mae": 0.28373218279494566,
+    "rmse_mae_ratio": 1.5492655409158542,
+    "uncensored_rmse": 0.40943414322374466,
+    "censored_rmse": 0.870520540165462,
+    "cv_r2_mean": 0.8461633878281122,
+    "cv_r2_std": 0.005445604097594387
+  },
+  "dataset_stats": {
+    "total_rows": 20640,
+    "null_count": 0,
+    "censored_count": 965,
+    "censored_pct": 4.675387596899225,
+    "outlier_counts": {
+      "AveRooms_gt_20": 69,
+      "AveBedrms_gt_5": 45,
+      "AveOccup_gt_10": 37
+    }
+  },
+  "permutation_importance": [
+    {
+      "feature": "Latitude",
+      "mean_delta_r2": 0.6430534384711677,
+      "std": 0.014536964814608554
+    },
+    {
+      "feature": "Longitude",
+      "mean_delta_r2": 0.5932250663855332,
+      "std": 0.010640286264050502
+    },
+    {
+      "feature": "MedInc",
+      "mean_delta_r2": 0.39799131753307054,
+      "std": 0.008492960459100252
+    },
+    {
+      "feature": "AveOccup",
+      "mean_delta_r2": 0.14912883045352293,
+      "std": 0.005241449510590795
+    },
+    {
+      "feature": "AveRooms",
+      "mean_delta_r2": 0.0793818769249777,
+      "std": 0.003441366842177809
+    },
+    {
+      "feature": "HouseAge",
+      "mean_delta_r2": 0.03876239009519104,
+      "std": 0.0035264708612563317
+    },
+    {
+      "feature": "AveBedrms",
+      "mean_delta_r2": 0.014916605309052523,
+      "std": 0.0012152423484052205
+    },
+    {
+      "feature": "Population",
+      "mean_delta_r2": 0.006614922381294108,
+      "std": 0.0008325453932482188
+    }
+  ]
+}
