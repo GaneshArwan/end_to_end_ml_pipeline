@@ -153,7 +153,7 @@ markupsafe==3.0.3
     #   werkzeug
 matplotlib==3.11.1
     # via mlflow
-mlflow==3.15.1
+mlflow==3.18.0
     # via end-to-end-ml-pipeline
 mlflow-skinny==3.15.1
     # via mlflow
