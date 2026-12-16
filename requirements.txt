@@ -88,7 +88,7 @@ frozenlist==1.8.0
     #   aiosignal
 gitdb==4.0.12
     # via gitpython
-gitpython==3.1.59
+gitpython==3.2.1
     # via mlflow-skinny
 google-auth==2.56.3
     # via databricks-sdk
