@@ -94,7 +94,7 @@ google-auth==2.56.3
     # via databricks-sdk
 graphene==3.4.3
     # via mlflow
-graphql-core==3.2.11
+graphql-core==3.2.12
     # via
     #   graphene
     #   graphql-relay
