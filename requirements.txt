@@ -241,7 +241,7 @@ protobuf==6.33.6
     #   mlflow-tracing
     #   opentelemetry-proto
     #   streamlit
-pyarrow==24.0.0
+pyarrow==27.0.0
     # via
     #   mlflow
     #   streamlit
